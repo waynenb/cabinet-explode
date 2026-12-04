@@ -107,6 +107,7 @@
   .glabel.left .ln{background:linear-gradient(270deg,rgba(63,182,255,0),var(--accent))}
   .glabel .card{padding:3px 7px;border-left:2px solid var(--accent);background:rgba(8,14,24,.88);font-size:12px;white-space:nowrap;color:#eef6ff}
   .glabel.left .card{border-left:0;border-right:2px solid var(--accent)}
+  .dim{position:fixed;z-index:5;pointer-events:none;transform:translate(-50%,-120%);font-size:14px;font-weight:650;letter-spacing:.04em;color:#fff;background:#0a4fb3;border:1px solid #083e8c;border-radius:6px;padding:3px 8px;white-space:nowrap}
   #hint{position:fixed;right:18px;bottom:22px;font-size:11px;color:#6d8199;z-index:4;pointer-events:none;text-align:right}
   #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;z-index:20;
     background:#070a10;color:#8ea4bd;font-size:13px;transition:opacity .5s}
@@ -139,7 +140,7 @@
     <a href="../site/">← 产品介绍</a>
   </div>
   <h1><b>中控 · SUPCON</b> UCS+TPT 一体化方案（AOP）</h1>
-  <p>单机柜 / 双机柜 · 交互示意，不是正式规格</p>
+  <p>单机柜 / 双机柜 · 外宽 800 mm · 交互示意，不是正式规格</p>
 </header>
 <aside id="config" class="glass">
   <h2>形态</h2>
@@ -166,6 +167,7 @@
     <p>已确认：TPT 服务器都是 4U。单机柜和双机柜的差别，是 UCS 节点数量，以及 TPT 显卡数量。</p>
     <p>待确认：UCS 的默认台数、双柜 UCS 总上限、TPT 服务器台数、显卡数量、显卡型号、每台服务器的显卡上限。上面的滑块只用于把示意摆进画面。4U 滑块的尽头是本页 36 个可视 U 扣掉交换机、服务器和服务器间隔之后的剩余空位，不是产品容量。显卡滑块 0–16 也只是示意调节范围。</p>
     <p>每两台相邻服务器之间空 1 个 U，UCS 和 TPT 相接时也一样。交换机之间、交换机和第一台服务器之间不加这 1U。空调不参与这 1U 间隔。交换机按 1U 连续排在各柜最上面，台数可调；初值只是示意，没有已确认的台数上限。端口规格和带宽都未确认，图上不标。</p>
+    <p>外宽按 800 mm 示意。深度、高度和 36 个可视 U 保持原来的示意，不是已确认规格。</p>
     <p>空调默认关闭。打开后占该柜底部真实 U1–U6，不放在柜外。左右柜可以分别打开。高度按 6U 示意，不标功率、制冷量或品牌。若当前设备会占进这 6U，空调不会打开，原有数量保持不变，并提示先腾出底部。关掉空调后这 6U 释放。UPS 不会出现。</p>
   </details>
 </aside>
@@ -196,8 +198,9 @@ const BASE_Y = 0.26;
 const UCS_MAX = 7;
 const GPU_MAX = 16;
 const PRESET = { sw: 1, ucs: 4, tpt: 1, gpu: 4, swL: 1, ucsL: 6, ucsR: 4, swR: 1, tptL: 1, tptR: 1, gpuDual: 8 };
-const CW = 0.62, CD = 1.0, CH = 2.0, Y0 = 0.08;
-const DEV_W = 0.50, DEV_D = 0.70;
+const CW = 0.80, CD = 1.0, CH = 2.0, Y0 = 0.08;
+const RAIL_X = CW / 2 - 0.04;
+const DEV_W = CW - 0.12, DEV_D = 0.70;
 const DEV_Z = CD / 2 - 0.09 - DEV_D / 2;
 
 const $ = id => document.getElementById(id);
@@ -510,8 +513,8 @@ function addTptChassis(holder, h, gpus) {
 function buildCabinet(spec) {
   const root = new THREE.Group(); root.position.x = spec.x; scene.add(root); dyn.push(root);
   const shell = new THREE.Group(); shell.userData.info = {
-    tag: '机柜', cn: spec.name, en: 'Cabinet',
-    desc: '示意机柜外壳。沿用现有爆炸图的外观比例，内部按 2U / 4U 相对高度摆放。36 个可视 U 不是已确认的机柜规格。'
+    tag: '机柜', cn: spec.name, en: 'Cabinet, 800 mm wide',
+    desc: '示意机柜外壳，外宽 800 mm。深度和高度保持原示意。内部按 2U / 4U 相对高度摆放。36 个可视 U 不是已确认的机柜规格。'
   };
   root.add(shell);
   const ph = CH - 0.16, pcy = Y0 + 0.1 + ph / 2;
@@ -524,7 +527,7 @@ function buildCabinet(spec) {
     art.rotation.y = Math.PI / 2;
   });
   box(shell, CW - 0.06, ph, 0.012, panelMat, 0, pcy, -CD / 2 + 0.01, shell);
-  [-1, 1].forEach(sx => [0.28, -0.28].forEach(z => box(shell, 0.018, RACK_U * U, 0.025, railMat, sx * 0.27, BASE_Y + RACK_U * U / 2, z, shell)));
+  [-1, 1].forEach(sx => [0.28, -0.28].forEach(z => box(shell, 0.018, RACK_U * U, 0.025, railMat, sx * RAIL_X, BASE_Y + RACK_U * U / 2, z, shell)));
   const door = new THREE.Group();
   door.position.set(CW / 2 - 0.01, Y0 + 0.12, CD / 2);
   door.userData.info = { tag: '前门', cn: spec.name + ' · 前门', en: 'Door', desc: state.door === 'mesh' ? '网孔前门，孔洞可透过看到柜内，仅作示意。' : '玻璃前门，仅作示意。' };
@@ -600,7 +603,23 @@ function buildCabinet(spec) {
   if (spec.ucs) addLabel('ucs', spec.name + ' · UCS ×' + spec.ucs, '#3fb6ff');
   if (spec.tpt) addLabel('tpt', spec.name + ' · TPT ×' + spec.tpt, '#c9a4ff');
   if (spec.ac) addLabel('ac', spec.name + ' · 空调 6U', '#7f93a8');
-  return { spec, shell, door, devs, devices, baseX: spec.x, labels };
+  const dimY = Y0 + 0.02, dimZ = CD / 2 + 0.06;
+  const dimGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(-CW / 2, dimY, dimZ), new THREE.Vector3(CW / 2, dimY, dimZ),
+    new THREE.Vector3(-CW / 2, dimY, dimZ), new THREE.Vector3(-CW / 2, dimY + 0.08, dimZ),
+    new THREE.Vector3(CW / 2, dimY, dimZ), new THREE.Vector3(CW / 2, dimY + 0.08, dimZ)
+  ]);
+  const dimMat = new THREE.LineBasicMaterial({ color: 0x0a4fb3 });
+  shell.add(new THREE.LineSegments(dimGeo, dimMat));
+  rememberMat(dimMat, 1, false);
+  const dimAnchor = new THREE.Object3D();
+  dimAnchor.position.set(0, dimY + 0.1, dimZ);
+  shell.add(dimAnchor);
+  const dimEl = document.createElement('div');
+  dimEl.className = 'dim';
+  dimEl.textContent = '800 mm';
+  document.body.appendChild(dimEl);
+  return { spec, shell, door, devs, devices, baseX: spec.x, labels, dimEl, dimAnchor };
 }
 
 function clearDyn() {
@@ -616,6 +635,7 @@ function clearDyn() {
   dyn = []; pickables = []; shellMats = []; cabinets = []; selected = null;
   callouts.forEach(c => c.el.remove());
   callouts = [];
+  document.querySelectorAll('.dim').forEach(el => el.remove());
   $('info').classList.add('hidden');
 }
 
@@ -818,6 +838,13 @@ function audit() {
     const gpuSum = tpt.reduce((s, d) => s + d.gpus, 0);
     if (gpuSum !== c.spec.gpus.reduce((a, b) => a + b, 0)) problems.push('gpu');
   });
+  if (Math.abs(CW - 0.8) > 1e-6) problems.push('outer width');
+  cabinets.forEach(c => c.devices.forEach(d => d.mesh.children.forEach(o => {
+    const w = o.geometry && o.geometry.parameters && o.geometry.parameters.width;
+    if (!w) return;
+    if (Math.abs(o.position.x) + w / 2 > CW / 2 - 0.03) problems.push('equip width');
+  })));
+  if (!document.body.innerText.includes('800 mm')) problems.push('width label');
   const blob = $('fields').innerText + $('sum').innerText + $('occ').innerText;
   if (/UPS|不间断电源|25G|Gbps/.test(blob)) problems.push('forbidden words');
   window.__auditProblems = problems;
@@ -911,7 +938,30 @@ window.addEventListener('resize', () => {
 });
 
 function layoutCallouts() {
-  const blocked = [$('config'), $('controls'), document.querySelector('header'), $('info')].map(el => {
+  document.querySelectorAll('.dim').forEach(el => {
+    const cab = cabinets.find(c => c.dimEl === el);
+    if (!cab || !cab.shell.visible) { el.style.display = 'none'; return; }
+    const p = new THREE.Vector3();
+    cab.dimAnchor.getWorldPosition(p);
+    if (p.clone().sub(camera.position).dot(camera.getWorldDirection(_fwd)) <= 0.05) { el.style.display = 'none'; return; }
+    const v = p.project(camera);
+    el.style.display = 'block';
+    el.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px';
+    let top = (-v.y * 0.5 + 0.5) * innerHeight;
+    const avoid = [$('config'), $('controls'), document.querySelector('header')];
+    for (let n = 0; n < 8; n++) {
+      el.style.top = top + 'px';
+      const r = el.getBoundingClientRect();
+      const hit = avoid.some(a => {
+        if (!a) return false;
+        const b = a.getBoundingClientRect();
+        return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+      });
+      if (!hit) break;
+      top -= r.height + 10;
+    }
+  });
+  const blocked = [$('config'), $('controls'), document.querySelector('header'), $('info'), ...document.querySelectorAll('.dim')].map(el => {
     if (!el || el.classList.contains('hidden')) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
