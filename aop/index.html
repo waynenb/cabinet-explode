@@ -168,7 +168,7 @@
     <p>待确认：UCS 的默认台数、双柜 UCS 总上限、TPT 服务器台数、显卡数量、显卡型号、每台服务器的显卡上限。上面的滑块只用于把示意摆进画面。4U 滑块的尽头是本页 36 个可视 U 扣掉交换机、服务器和服务器间隔之后的剩余空位，不是产品容量。显卡滑块 0–16 也只是示意调节范围。</p>
     <p>每两台相邻服务器之间空 1 个 U，UCS 和 TPT 相接时也一样。交换机之间、交换机和第一台服务器之间不加这 1U。空调不参与这 1U 间隔。交换机按 1U 连续排在各柜最上面，台数可调；初值只是示意，没有已确认的台数上限。端口规格和带宽都未确认，图上不标。</p>
     <p>外宽按 800 mm 示意。深度、高度和 36 个可视 U 保持原来的示意，不是已确认规格。</p>
-    <p>前门为左右对开，中缝分开，两扇从两侧向外打开。左门和右门各有一块 15 英寸（对角线，16:9）示意屏，不跨中缝，不标品牌、型号或分辨率。</p>
+    <p>单柜是一扇正门，双柜是左右对开。每扇门有一块 15 英寸（对角线，16:9）示意屏。每扇门的开启侧（不是铰链侧）有一个人脸识别门禁示意，不标品牌、型号或识别率。</p>
     <p>空调默认关闭。打开后占该柜底部真实 U1–U6，不放在柜外。左右柜可以分别打开。高度按 6U 示意，不标功率、制冷量或品牌。若当前设备会占进这 6U，空调不会打开，原有数量保持不变，并提示先腾出底部。关掉空调后这 6U 释放。UPS 不会出现。</p>
   </details>
 </aside>
@@ -384,6 +384,14 @@ const meshDoorMat = (() => {
   mat.userData.shared = true;
   return mat;
 })();
+function meshFor(width, height) {
+  const mat = meshDoorMat.clone();
+  mat.map = meshDoorMat.map.clone();
+  mat.map.repeat.set(width / 0.015, height / 0.015);
+  mat.map.needsUpdate = true;
+  mat.userData.shared = false;
+  return mat;
+}
 function acTex() {
   const [c, x] = mkCanvas(1024, 360);
   x.fillStyle = '#d5dbe2'; x.fillRect(0, 0, 1024, 360);
@@ -419,6 +427,17 @@ function screenTex() {
 const screenFace = new THREE.MeshStandardMaterial({ map: screenTex(), metalness: 0.08, roughness: 0.32, emissive: 0x081018, emissiveIntensity: 0.45 });
 const screenBezelMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.7, roughness: 0.35 });
 screenFace.userData.shared = screenBezelMat.userData.shared = true;
+function accessTex() {
+  const [c, x] = mkCanvas(128, 280);
+  x.fillStyle = '#1b2127'; x.fillRect(0, 0, 128, 280);
+  x.fillStyle = '#0c1116'; x.beginPath(); x.arc(64, 78, 30, 0, Math.PI * 2); x.fill();
+  x.strokeStyle = '#3d8bfd'; x.lineWidth = 5; x.stroke();
+  x.fillStyle = '#8fb4cc'; x.font = '22px sans-serif'; x.textAlign = 'center'; x.fillText('示意', 64, 210);
+  return mkTex(c);
+}
+const accessFace = new THREE.MeshStandardMaterial({ map: accessTex(), metalness: 0.25, roughness: 0.4 });
+const accessSide = new THREE.MeshStandardMaterial({ color: 0x1b2127, metalness: 0.45, roughness: 0.42 });
+accessFace.userData.shared = accessSide.userData.shared = true;
 
 function sideTex() {
   const [c, x] = mkCanvas(512, 1024);
@@ -549,33 +568,41 @@ function buildCabinet(spec) {
   });
   box(shell, CW - 0.06, ph, 0.012, panelMat, 0, pcy, -CD / 2 + 0.01, shell);
   [-1, 1].forEach(sx => [0.28, -0.28].forEach(z => box(shell, 0.018, RACK_U * U, 0.025, railMat, sx * RAIL_X, BASE_Y + RACK_U * U / 2, z, shell)));
-  function addLeaf(sign) {
+  function addLeaf(sign, leafW, single) {
     const door = new THREE.Group();
     door.position.set(-sign * (DOOR_W / 2), Y0 + 0.12, CD / 2);
-    const sideName = sign > 0 ? '左门' : '右门';
+    const sideName = single ? '正门' : (sign > 0 ? '左门' : '右门');
     door.userData.info = {
-      tag: '对开门', cn: spec.name + ' · ' + sideName, en: sign > 0 ? 'Left leaf' : 'Right leaf',
-      desc: (state.door === 'mesh' ? '网孔对开门扇，孔洞可透视柜内。' : '玻璃对开门扇。') + '本扇有一块 15 英寸示意屏，不跨中缝，不标品牌、型号或分辨率。'
+      tag: single ? '单门' : '对开门', cn: spec.name + ' · ' + sideName, en: single ? 'Single door' : (sign > 0 ? 'Left leaf' : 'Right leaf'),
+      desc: (state.door === 'mesh' ? '网孔门扇，孔洞可透视柜内。' : '玻璃门扇。') + (single ? '一扇正门，' : '对开的一扇，') + '有一块 15 英寸示意屏。开启侧有人脸识别门禁示意，不标品牌、型号或识别率。'
     };
     shell.add(door);
+    const infillW = leafW - LEAF_STILE - LEAF_MEET;
     box(door, LEAF_STILE, DOOR_H, 0.02, frameMat, sign * (LEAF_STILE / 2), DOOR_H / 2, 0.01, door);
-    box(door, LEAF_MEET, DOOR_H, 0.02, frameMat, sign * (LEAF_W - LEAF_MEET / 2), DOOR_H / 2, 0.01, door);
-    const railX = sign * (LEAF_STILE + INFILL_W / 2);
-    box(door, INFILL_W, 0.04, 0.02, frameMat, railX, DOOR_H - 0.02, 0.01, door);
-    box(door, INFILL_W, 0.06, 0.02, frameMat, railX, 0.03, 0.01, door);
-    const infillMat = state.door === 'mesh' ? meshDoorMat : new THREE.MeshPhysicalMaterial({ color: 0xaaccee, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, transmission: 0, depthWrite: false });
-    box(door, INFILL_W, INFILL_H, 0.006, infillMat, railX, 0.06 + INFILL_H / 2, 0.012, door);
-    box(door, 0.014, 0.18, 0.016, frameMat, sign * (LEAF_W - LEAF_MEET - 0.018), 0.42, 0.02, door);
+    box(door, LEAF_MEET, DOOR_H, 0.02, frameMat, sign * (leafW - LEAF_MEET / 2), DOOR_H / 2, 0.01, door);
+    const railX = sign * (LEAF_STILE + infillW / 2);
+    box(door, infillW, 0.04, 0.02, frameMat, railX, DOOR_H - 0.02, 0.01, door);
+    box(door, infillW, 0.06, 0.02, frameMat, railX, 0.03, 0.01, door);
+    const infillMat = state.door === 'mesh' ? meshFor(infillW, INFILL_H) : new THREE.MeshPhysicalMaterial({ color: 0xaaccee, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, transmission: 0, depthWrite: false });
+    box(door, infillW, INFILL_H, 0.006, infillMat, railX, 0.06 + INFILL_H / 2, 0.012, door);
     [0.16, DOOR_H * 0.5, DOOR_H - 0.16].forEach(hy => box(door, 0.014, 0.05, 0.014, frameMat, sign * -0.006, hy, 0.006, door));
     const bezelW = SCREEN_W + SCREEN_BEZEL * 2, bezelH = SCREEN_H + SCREEN_BEZEL * 2, sy = DOOR_H * 0.62;
     box(door, bezelW, bezelH, 0.006, screenBezelMat, railX, sy, 0.02, door);
     box(door, SCREEN_W, SCREEN_H, 0.004, screenFace, railX, sy, 0.025, door);
+    const openX = sign * (leafW - LEAF_MEET - 0.036);
+    const accessY = single ? DOOR_H * 0.42 : 0.7;
+    const reader = box(door, 0.058, 0.15, 0.018, accessSide, openX, accessY, 0.026, door);
+    reader.material = [accessSide, accessSide, accessSide, accessSide, accessFace, accessSide];
+    reader.userData.access = true;
     rememberMat(infillMat, state.door === 'mesh' ? 1 : 0.18, state.door !== 'mesh');
     return door;
   }
-  const doorL = addLeaf(1), doorR = addLeaf(-1);
+  const paired = state.mode === 'dual';
+  const doorL = paired ? addLeaf(1, LEAF_W, false) : null;
+  const doorR = paired ? addLeaf(-1, LEAF_W, false) : addLeaf(-1, DOOR_W, true);
   rememberMat(frameMat, 1, false); rememberMat(panelMat, 1, false); rememberMat(railMat, 1, false); rememberMat(sideMat, 1, false);
   rememberMat(screenBezelMat, 1, false); rememberMat(screenFace, 1, false);
+  rememberMat(accessFace, 1, false); rememberMat(accessSide, 1, false);
   shell.userData.door = doorR;
 
   const devs = new THREE.Group(); devs.position.x = spec.x; scene.add(devs); dyn.push(devs);
@@ -700,8 +727,8 @@ function applyExplode(t) {
     c.shell.position.z = -lift * 0.35;
     c.shell.visible = fade > 0.03;
     const swing = eDoor * THREE.MathUtils.degToRad(state.mode === 'dual' ? 86 : 100);
-    c.doorL.rotation.y = -swing;
-    c.doorR.rotation.y = swing;
+    if (c.doorL) c.doorL.rotation.y = -swing;
+    if (c.doorR) c.doorR.rotation.y = swing;
     c.devs.position.x = c.baseX + sign * lift * 0.25;
     const mid = c.devices.reduce((s, d) => s + d.mesh.userData.baseY, 0) / Math.max(1, c.devices.length);
     const spread = ease((t - 0.35) / 0.5);
@@ -876,7 +903,14 @@ function audit() {
   });
   if (Math.abs(CW - 0.8) > 1e-6) problems.push('outer width');
   if (SCREEN_W + SCREEN_BEZEL * 2 > LEAF_W - 0.004 || SCREEN_H + SCREEN_BEZEL * 2 > DOOR_H - 0.12) problems.push('screen fit');
-  if (cabinets.some(c => !c.doorL || !c.doorR)) problems.push('double door');
+  const expect = state.mode === 'dual' ? 2 : 1;
+  cabinets.forEach(c => {
+    const leaves = [c.doorL, c.doorR].filter(Boolean);
+    if (leaves.length !== expect) problems.push('door count');
+    leaves.forEach(d => {
+      if (!d.children.some(o => o.userData.access)) problems.push('access');
+    });
+  });
   cabinets.forEach(c => c.devices.forEach(d => d.mesh.children.forEach(o => {
     const w = o.geometry && o.geometry.parameters && o.geometry.parameters.width;
     if (!w) return;
@@ -919,8 +953,8 @@ renderer.domElement.addEventListener('pointerup', e => {
   showInfo(pick(e.clientX, e.clientY));
 });
 $('infoClose').onclick = () => showInfo(null);
-$('mSingle').onclick = () => { if (state.mode === 'single') return; state.mode = 'single'; mountFields(); rebuild(true); };
-$('mDual').onclick = () => { if (state.mode === 'dual') return; state.mode = 'dual'; mountFields(); rebuild(true); };
+$('mSingle').onclick = () => { if (state.mode === 'single') return; state.mode = 'single'; mountFields(); rebuild(false); };
+$('mDual').onclick = () => { if (state.mode === 'dual') return; state.mode = 'dual'; mountFields(); rebuild(false); };
 $('bPreset').onclick = () => { Object.assign(state, PRESET); mountFields(); rebuild(false); };
 function setTheme(theme) {
   state.theme = theme;
