@@ -168,7 +168,7 @@
     <p>待确认：UCS 的默认台数、双柜 UCS 总上限、TPT 服务器台数、显卡数量、显卡型号、每台服务器的显卡上限。上面的滑块只用于把示意摆进画面。4U 滑块的尽头是本页 36 个可视 U 扣掉交换机、服务器和服务器间隔之后的剩余空位，不是产品容量。显卡滑块 0–16 也只是示意调节范围。</p>
     <p>每两台相邻服务器之间空 1 个 U，UCS 和 TPT 相接时也一样。交换机之间、交换机和第一台服务器之间不加这 1U。空调不参与这 1U 间隔。交换机按 1U 连续排在各柜最上面，台数可调；初值只是示意，没有已确认的台数上限。端口规格和带宽都未确认，图上不标。</p>
     <p>外宽按 800 mm 示意。深度、高度和 36 个可视 U 保持原来的示意，不是已确认规格。</p>
-    <p>单柜是一扇正门，双柜是左右对开。每扇门有一块 15 英寸（对角线，16:9）示意屏。每扇门的开启侧（不是铰链侧）有一个人脸识别门禁示意，不标品牌、型号或识别率。</p>
+    <p>单柜是一扇正门。双柜是两个柜子各一扇单门，铰链在外侧，两扇门对开，开启边靠近两柜中缝。每扇门有一块 15 英寸（对角线，16:9）示意屏。人脸识别门禁示意装在开启侧、与屏幕齐平，不标品牌、型号或识别率。</p>
     <p>空调默认关闭。打开后占该柜底部真实 U1–U6，不放在柜外。左右柜可以分别打开。高度按 6U 示意，不标功率、制冷量或品牌。若当前设备会占进这 6U，空调不会打开，原有数量保持不变，并提示先腾出底部。关掉空调后这 6U 释放。UPS 不会出现。</p>
   </details>
 </aside>
@@ -202,7 +202,7 @@ const PRESET = { sw: 1, ucs: 4, tpt: 1, gpu: 4, swL: 1, ucsL: 6, ucsR: 4, swR: 1
 const CW = 0.80, CD = 1.0, CH = 2.0, Y0 = 0.08;
 const RAIL_X = CW / 2 - 0.04;
 const DEV_W = CW - 0.12, DEV_D = 0.70;
-const DOOR_W = CW - 0.03, DOOR_H = CH - 0.22, DOOR_GAP = 0.006;
+const DOOR_W = CW - 0.03, DOOR_H = CH - 0.15, DOOR_GAP = 0.006;
 const LEAF_W = (DOOR_W - DOOR_GAP) / 2, LEAF_STILE = 0.028, LEAF_MEET = 0.022;
 const INFILL_W = LEAF_W - LEAF_STILE - LEAF_MEET, INFILL_H = DOOR_H - 0.10;
 const SCREEN_DIAG = 15 * 0.0254;
@@ -557,10 +557,10 @@ function buildCabinet(spec) {
     desc: '示意机柜外壳，外宽 800 mm。深度和高度保持原示意。内部按 2U / 4U 相对高度摆放。36 个可视 U 不是已确认的机柜规格。'
   };
   root.add(shell);
-  const ph = CH - 0.16, pcy = Y0 + 0.1 + ph / 2;
+  const ph = CH - 0.13, pcy = Y0 + 0.1 + ph / 2;
   box(shell, CW, 0.08, CD, frameMat, 0, Y0 + 0.04, 0, shell);
   box(shell, CW, 0.04, CD, frameMat, 0, Y0 + CH - 0.02, 0, shell);
-  [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz]) => box(shell, 0.035, CH - 0.08, 0.035, frameMat, sx * (CW / 2 - 0.02), Y0 + (CH - 0.08) / 2, sz * (CD / 2 - 0.02), shell));
+  [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz]) => box(shell, 0.035, CH - 0.03, 0.035, frameMat, sx * (CW / 2 - 0.02), Y0 + (CH - 0.03) / 2, sz * (CD / 2 - 0.02), shell));
   [-1, 1].forEach(sx => {
     box(shell, 0.012, ph, CD - 0.08, panelMat, sx * (CW / 2 - 0.01), pcy, 0, shell);
     const art = box(shell, CD - 0.1, ph, 0.001, sideMat, sx * (CW / 2 + 0.001), pcy, 0, shell);
@@ -571,10 +571,10 @@ function buildCabinet(spec) {
   function addLeaf(sign, leafW, single) {
     const door = new THREE.Group();
     door.position.set(-sign * (DOOR_W / 2), Y0 + 0.12, CD / 2);
-    const sideName = single ? '正门' : (sign > 0 ? '左门' : '右门');
+    const sideName = sign > 0 ? '左开门' : '右开门';
     door.userData.info = {
-      tag: single ? '单门' : '对开门', cn: spec.name + ' · ' + sideName, en: single ? 'Single door' : (sign > 0 ? 'Left leaf' : 'Right leaf'),
-      desc: (state.door === 'mesh' ? '网孔门扇，孔洞可透视柜内。' : '玻璃门扇。') + (single ? '一扇正门，' : '对开的一扇，') + '有一块 15 英寸示意屏。开启侧有人脸识别门禁示意，不标品牌、型号或识别率。'
+      tag: '单门', cn: spec.name + ' · ' + sideName, en: sign > 0 ? 'Left-hinged door' : 'Right-hinged door',
+      desc: (state.door === 'mesh' ? '网孔单门，孔洞可透视柜内。' : '玻璃单门。') + '有一块 15 英寸示意屏。开启侧、与屏幕齐平处有人脸识别门禁示意，不标品牌、型号或识别率。'
     };
     shell.add(door);
     const infillW = leafW - LEAF_STILE - LEAF_MEET;
@@ -590,20 +590,20 @@ function buildCabinet(spec) {
     box(door, bezelW, bezelH, 0.006, screenBezelMat, railX, sy, 0.02, door);
     box(door, SCREEN_W, SCREEN_H, 0.004, screenFace, railX, sy, 0.025, door);
     const openX = sign * (leafW - LEAF_MEET - 0.036);
-    const accessY = single ? DOOR_H * 0.42 : 0.7;
-    const reader = box(door, 0.058, 0.15, 0.018, accessSide, openX, accessY, 0.026, door);
+    const reader = box(door, 0.058, 0.15, 0.018, accessSide, openX, sy, 0.026, door);
     reader.material = [accessSide, accessSide, accessSide, accessSide, accessFace, accessSide];
     reader.userData.access = true;
     rememberMat(infillMat, state.door === 'mesh' ? 1 : 0.18, state.door !== 'mesh');
     return door;
   }
-  const paired = state.mode === 'dual';
-  const doorL = paired ? addLeaf(1, LEAF_W, false) : null;
-  const doorR = paired ? addLeaf(-1, LEAF_W, false) : addLeaf(-1, DOOR_W, true);
+  const hingeLeft = state.mode === 'dual' && spec.x < 0;
+  const door = addLeaf(hingeLeft ? 1 : -1, DOOR_W, state.mode !== 'dual');
+  const doorL = hingeLeft ? door : null;
+  const doorR = hingeLeft ? null : door;
   rememberMat(frameMat, 1, false); rememberMat(panelMat, 1, false); rememberMat(railMat, 1, false); rememberMat(sideMat, 1, false);
   rememberMat(screenBezelMat, 1, false); rememberMat(screenFace, 1, false);
   rememberMat(accessFace, 1, false); rememberMat(accessSide, 1, false);
-  shell.userData.door = doorR;
+  shell.userData.door = door;
 
   const devs = new THREE.Group(); devs.position.x = spec.x; scene.add(devs); dyn.push(devs);
   const devices = [];
@@ -664,23 +664,7 @@ function buildCabinet(spec) {
   if (spec.ucs) addLabel('ucs', spec.name + ' · UCS ×' + spec.ucs, '#3fb6ff');
   if (spec.tpt) addLabel('tpt', spec.name + ' · TPT ×' + spec.tpt, '#c9a4ff');
   if (spec.ac) addLabel('ac', spec.name + ' · 空调 6U', '#7f93a8');
-  const dimY = Y0 + 0.02, dimZ = CD / 2 + 0.06;
-  const dimGeo = new THREE.BufferGeometry().setFromPoints([
-    new THREE.Vector3(-CW / 2, dimY, dimZ), new THREE.Vector3(CW / 2, dimY, dimZ),
-    new THREE.Vector3(-CW / 2, dimY, dimZ), new THREE.Vector3(-CW / 2, dimY + 0.08, dimZ),
-    new THREE.Vector3(CW / 2, dimY, dimZ), new THREE.Vector3(CW / 2, dimY + 0.08, dimZ)
-  ]);
-  const dimMat = new THREE.LineBasicMaterial({ color: 0x0a4fb3 });
-  shell.add(new THREE.LineSegments(dimGeo, dimMat));
-  rememberMat(dimMat, 1, false);
-  const dimAnchor = new THREE.Object3D();
-  dimAnchor.position.set(0, dimY + 0.1, dimZ);
-  shell.add(dimAnchor);
-  const dimEl = document.createElement('div');
-  dimEl.className = 'dim';
-  dimEl.textContent = '800 mm';
-  document.body.appendChild(dimEl);
-  return { spec, shell, door: doorR, doorL, doorR, devs, devices, baseX: spec.x, labels, dimEl, dimAnchor };
+  return { spec, shell, door: doorR || doorL, doorL, doorR, devs, devices, baseX: spec.x, labels };
 }
 
 function clearDyn() {
@@ -902,11 +886,12 @@ function audit() {
     if (gpuSum !== c.spec.gpus.reduce((a, b) => a + b, 0)) problems.push('gpu');
   });
   if (Math.abs(CW - 0.8) > 1e-6) problems.push('outer width');
-  if (SCREEN_W + SCREEN_BEZEL * 2 > LEAF_W - 0.004 || SCREEN_H + SCREEN_BEZEL * 2 > DOOR_H - 0.12) problems.push('screen fit');
-  const expect = state.mode === 'dual' ? 2 : 1;
+  if (SCREEN_W + SCREEN_BEZEL * 2 > DOOR_W - 0.08 || SCREEN_H + SCREEN_BEZEL * 2 > DOOR_H - 0.12) problems.push('screen fit');
   cabinets.forEach(c => {
     const leaves = [c.doorL, c.doorR].filter(Boolean);
-    if (leaves.length !== expect) problems.push('door count');
+    if (leaves.length !== 1) problems.push('door count');
+    const hingeLeft = state.mode === 'dual' && c.baseX < 0;
+    if (hingeLeft ? !c.doorL || c.doorR : c.doorL || !c.doorR) problems.push('hinge side');
     leaves.forEach(d => {
       if (!d.children.some(o => o.userData.access)) problems.push('access');
     });
@@ -1010,30 +995,7 @@ window.addEventListener('resize', () => {
 });
 
 function layoutCallouts() {
-  document.querySelectorAll('.dim').forEach(el => {
-    const cab = cabinets.find(c => c.dimEl === el);
-    if (!cab || !cab.shell.visible) { el.style.display = 'none'; return; }
-    const p = new THREE.Vector3();
-    cab.dimAnchor.getWorldPosition(p);
-    if (p.clone().sub(camera.position).dot(camera.getWorldDirection(_fwd)) <= 0.05) { el.style.display = 'none'; return; }
-    const v = p.project(camera);
-    el.style.display = 'block';
-    el.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px';
-    let top = (-v.y * 0.5 + 0.5) * innerHeight;
-    const avoid = [$('config'), $('controls'), document.querySelector('header')];
-    for (let n = 0; n < 8; n++) {
-      el.style.top = top + 'px';
-      const r = el.getBoundingClientRect();
-      const hit = avoid.some(a => {
-        if (!a) return false;
-        const b = a.getBoundingClientRect();
-        return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
-      });
-      if (!hit) break;
-      top -= r.height + 10;
-    }
-  });
-  const blocked = [$('config'), $('controls'), document.querySelector('header'), $('info'), ...document.querySelectorAll('.dim')].map(el => {
+  const blocked = [$('config'), $('controls'), document.querySelector('header'), $('info')].map(el => {
     if (!el || el.classList.contains('hidden')) return null;
     const r = el.getBoundingClientRect();
     return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
