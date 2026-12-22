@@ -178,7 +178,7 @@
     <p>待确认：UCS 的默认台数、双柜 UCS 总上限、TPT 服务器台数、显卡数量、显卡型号、每台服务器的显卡上限。上面的滑块只用于把示意摆进画面。4U 滑块的尽头是本页 36 个可视 U 扣掉交换机、服务器和服务器间隔之后的剩余空位，不是产品容量。显卡滑块 0–16 也只是示意调节范围。</p>
     <p>每两台相邻服务器之间空 1 个 U，UCS 和 TPT 相接时也一样。交换机之间、交换机和第一台服务器之间不加这 1U。空调不参与这 1U 间隔。交换机按 1U 连续排在各柜最上面，台数可调；初值只是示意，没有已确认的台数上限。端口规格和带宽都未确认，图上不标。</p>
     <p>外宽按 800 mm 示意。深度、高度和 36 个可视 U 保持原来的示意，不是已确认规格。</p>
-    <p>单柜是一扇正门。双柜是两个柜子各一扇单门，铰链在外侧，两扇门对开，开启边靠近两柜中缝。每扇门有一块可选尺寸的示意屏：10 寸、12 寸、15 寸为 16:9 横装，55 寸为 9:16 竖装。默认 15 寸。人脸识别门禁示意装在开启侧、与屏幕齐平，不标品牌、型号或识别率。</p>
+    <p>单柜是一扇正门。双柜是两个柜子各一扇单门，铰链在外侧，两扇门对开，开启边靠近两柜中缝。每扇门有一块可选尺寸的示意屏：10 寸、12 寸、15 寸为 16:9 横装，55 寸为 9:16 竖装。默认 15 寸。选 55 寸竖装时，门板上除屏幕和开启侧门禁外都是实心铁板密封，合拢后看不到柜内设备；切回 10 / 12 / 15 寸后，仍恢复原先选中的玻璃门或网孔门。人脸识别门禁示意装在开启侧、与屏幕齐平，不标品牌、型号或识别率。</p>
     <p>空调默认关闭。打开后占该柜底部真实 U1–U6，不放在柜外。左右柜可以分别打开。高度按 6U 示意，不标功率、制冷量或品牌。若当前设备会占进这 6U，空调不会打开，原有数量保持不变，并提示先腾出底部。关掉空调后这 6U 释放。UPS 不会出现。</p>
   </details>
 </aside>
@@ -458,7 +458,9 @@ function screenTex(spec) {
 const screenFace = new THREE.MeshStandardMaterial({ map: screenTex(screenSpec('15')), metalness: 0.08, roughness: 0.32, emissive: 0x081018, emissiveIntensity: 0.45 });
 const screenBezelMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.7, roughness: 0.35 });
 const screenPlateMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.55, roughness: 0.4 });
-screenFace.userData.shared = screenBezelMat.userData.shared = screenPlateMat.userData.shared = true;
+const solidDoorMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.7, roughness: 0.35 });
+screenFace.userData.shared = screenBezelMat.userData.shared = screenPlateMat.userData.shared = solidDoorMat.userData.shared = true;
+function doorIsSolid() { return state.screenSize === '55'; }
 function syncScreenFace() {
   const next = screenTex(screenSpec(state.screenSize));
   if (screenFace.map) screenFace.map.dispose();
@@ -631,8 +633,8 @@ function buildCabinet(spec) {
       cn: spec.name + ' · ' + sideName,
       en: sign > 0 ? 'Left-hinged door' : 'Right-hinged door',
       desc: langEn
-        ? ((state.door === 'mesh' ? 'Perforated single door. ' : 'Glass single door. ') + 'Schematic ' + scr.tagEn + ' screen. Face-access reader schematic sits on the opening edge, level with the screen. No brand, model, or recognition rate.')
-        : ((state.door === 'mesh' ? '网孔单门，孔洞可透视柜内。' : '玻璃单门。') + '有一块 ' + scr.tagZh + '示意屏。开启侧、与屏幕齐平处有人脸识别门禁示意，不标品牌、型号或识别率。')
+        ? ((doorIsSolid() ? 'Solid sealed door. The panel is opaque metal except the screen and opening-edge reader. ' : (state.door === 'mesh' ? 'Perforated single door. ' : 'Glass single door. ')) + 'Schematic ' + scr.tagEn + ' screen. Face-access reader schematic sits on the opening edge, level with the screen. No brand, model, or recognition rate.')
+        : ((doorIsSolid() ? '实心密封门，除屏幕和开启侧门禁外为不透明铁板，合拢后看不到柜内设备。' : (state.door === 'mesh' ? '网孔单门，孔洞可透视柜内。' : '玻璃单门。')) + '有一块 ' + scr.tagZh + '示意屏。开启侧、与屏幕齐平处有人脸识别门禁示意，不标品牌、型号或识别率。')
     };
     shell.add(door);
     const infillW = leafW - LEAF_STILE - LEAF_MEET;
@@ -641,20 +643,23 @@ function buildCabinet(spec) {
     const railX = sign * (LEAF_STILE + infillW / 2);
     box(door, infillW, 0.04, 0.02, frameMat, railX, DOOR_H - 0.02, 0.01, door);
     box(door, infillW, 0.06, 0.02, frameMat, railX, 0.03, 0.01, door);
-    const infillMat = state.door === 'mesh' ? meshFor(infillW, INFILL_H) : new THREE.MeshPhysicalMaterial({ color: 0xaaccee, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, transmission: 0, depthWrite: false });
-    box(door, infillW, INFILL_H, 0.006, infillMat, railX, 0.06 + INFILL_H / 2, 0.012, door);
+    const solid = doorIsSolid();
+    const infillMat = solid ? solidDoorMat : (state.door === 'mesh' ? meshFor(infillW, INFILL_H) : new THREE.MeshPhysicalMaterial({ color: 0xaaccee, metalness: 0, roughness: 0.05, transparent: true, opacity: 0.18, transmission: 0, depthWrite: false }));
+    const infill = box(door, infillW, INFILL_H, solid ? 0.014 : 0.006, infillMat, railX, 0.06 + INFILL_H / 2, solid ? 0.013 : 0.012, door);
+    infill.userData.doorInfill = true;
+    infill.userData.solidDoor = solid;
     [0.16, DOOR_H * 0.5, DOOR_H - 0.16].forEach(hy => box(door, 0.014, 0.05, 0.014, frameMat, sign * -0.006, hy, 0.006, door));
     const lay = doorLayout(sign, leafW);
-    const plate = box(door, lay.bezelW + 0.01, lay.bezelH + 0.01, 0.008, screenPlateMat, lay.screenX, lay.sy, 0.016, door);
+    const plate = box(door, lay.bezelW + 0.01, lay.bezelH + 0.01, 0.008, screenPlateMat, lay.screenX, lay.sy, solid ? 0.022 : 0.016, door);
     plate.userData.screenPlate = true;
-    const bezel = box(door, lay.bezelW, lay.bezelH, 0.006, screenBezelMat, lay.screenX, lay.sy, 0.021, door);
+    const bezel = box(door, lay.bezelW, lay.bezelH, 0.006, screenBezelMat, lay.screenX, lay.sy, solid ? 0.027 : 0.021, door);
     bezel.userData.screen = true;
-    const face = box(door, lay.spec.w, lay.spec.h, 0.004, screenFace, lay.screenX, lay.sy, 0.026, door);
+    const face = box(door, lay.spec.w, lay.spec.h, 0.004, screenFace, lay.screenX, lay.sy, solid ? 0.032 : 0.026, door);
     face.userData.screen = true;
-    const reader = box(door, lay.readerW, lay.readerH, 0.018, accessSide, lay.readerX, lay.sy, 0.028, door);
+    const reader = box(door, lay.readerW, lay.readerH, 0.018, accessSide, lay.readerX, lay.sy, solid ? 0.034 : 0.028, door);
     reader.material = [accessSide, accessSide, accessSide, accessSide, accessFace, accessSide];
     reader.userData.access = true;
-    rememberMat(infillMat, state.door === 'mesh' ? 1 : 0.18, state.door !== 'mesh');
+    rememberMat(infillMat, solid || state.door === 'mesh' ? 1 : 0.18, !solid && state.door !== 'mesh');
     return door;
   }
   const hingeLeft = state.mode === 'dual' && spec.x < 0;
@@ -662,7 +667,7 @@ function buildCabinet(spec) {
   const doorL = hingeLeft ? door : null;
   const doorR = hingeLeft ? null : door;
   rememberMat(frameMat, 1, false); rememberMat(panelMat, 1, false); rememberMat(railMat, 1, false); rememberMat(sideMat, 1, false);
-  rememberMat(screenBezelMat, 1, false); rememberMat(screenFace, 1, false); rememberMat(screenPlateMat, 1, false);
+  rememberMat(screenBezelMat, 1, false); rememberMat(screenFace, 1, false); rememberMat(screenPlateMat, 1, false); rememberMat(solidDoorMat, 1, false);
   rememberMat(accessFace, 1, false); rememberMat(accessSide, 1, false);
   shell.userData.door = door;
 
@@ -966,9 +971,14 @@ function audit() {
       const access = d.children.find(o => o.userData.access);
       const screens = d.children.filter(o => o.userData.screen);
       const plate = d.children.find(o => o.userData.screenPlate);
+      const infill = d.children.find(o => o.userData.doorInfill);
       if (!access) problems.push('access');
       if (screens.length < 2) problems.push('screen');
       if (!plate) problems.push('screen plate');
+      if (!infill) problems.push('door infill');
+      if (scr.portrait) {
+        if (!infill || !infill.userData.solidDoor || infill.material.transparent || infill.material.opacity < 0.99) problems.push('solid door');
+      } else if (infill && infill.userData.solidDoor) problems.push('landscape solid');
       if (access && screens.length) {
         const ar = aabb(access);
         screens.forEach(s => { if (hits(ar, aabb(s))) problems.push('access overlap'); });
@@ -1216,6 +1226,7 @@ window.__state = () => ({
   mode: state.mode,
   theme: state.theme,
   door: state.door,
+  doorFace: doorIsSolid() ? 'solid' : state.door,
   screenSize: state.screenSize,
   screen: screenSpec(state.screenSize),
   explode: progress,
