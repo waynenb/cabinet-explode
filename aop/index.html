@@ -436,36 +436,460 @@ const frameMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.
 const panelMat = new THREE.MeshStandardMaterial({ color: 0x17191d, metalness: 0.55, roughness: 0.45 });
 const railMat = new THREE.MeshStandardMaterial({ color: 0x3a3d43, metalness: 0.8, roughness: 0.35 });
 frameMat.userData.shared = panelMat.userData.shared = railMat.userData.shared = true;
-function screenTex(spec) {
+const SCREEN_FONT = '"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Noto Sans SC","WenQuanYi Micro Hei","Droid Sans Fallback",sans-serif';
+function screenCopy() {
+  const en = LANG === 'en';
+  return en ? {
+    title: 'AOP Integrated Smart Cabinet',
+    run: 'Schematic · Running',
+    days: 'Safe run 120 days (schematic)',
+    tabs: ['Home', 'Cooling', 'Power', 'Devices', 'Config'],
+    overview: 'Room overview',
+    cluster: 'Cluster resources',
+    cabinet: 'Smart cabinet',
+    system: 'System',
+    devices: 'Devices',
+    space: 'Space use',
+    energy: 'Energy (month)',
+    okBad: 'OK / fault',
+    capacity: 'Capacity',
+    cpu: 'CPU cores',
+    mem: 'Memory',
+    store: 'Storage',
+    gpu: 'GPU memory',
+    total: 'Total',
+    used: 'Used',
+    free: 'Free',
+    frontT: 'Front temp',
+    fan: 'Fan: closed',
+    eFan: 'Emergency fan',
+    rearT: 'Rear temp',
+    load: 'Load 0.89',
+    online: 'System online',
+    platform: 'Platform resources',
+    memAll: 'Total memory',
+    cpuAll: 'CPU cores',
+    storeAll: 'Total storage',
+    racks: 'Racks',
+    alertShare: 'Top host alert share',
+    hostAlert: 'Host alert share',
+    host10: 'Hosts, last 10 min',
+    latest: 'Latest memory % / CPU %',
+    logs: 'Latest system logs',
+    log1: 'UCS node heartbeat ok · schematic',
+    log2: 'Cooling loop idle · schematic',
+    log3: 'Door reader standby · schematic',
+    demo: 'Schematic'
+  } : {
+    title: 'AOP 一体化智能机柜',
+    run: '示意 · 运行中',
+    days: '安全运行 120 天（示意）',
+    tabs: ['首页', '空调', '配电', '设备监控', '配置与告警'],
+    overview: '机房概览',
+    cluster: '集群资源信息',
+    cabinet: '智能柜',
+    system: '系统',
+    devices: '设备数量',
+    space: '空间利用',
+    energy: '总能耗(月)',
+    okBad: '正常/异常',
+    capacity: '容量',
+    cpu: 'CPU 核',
+    mem: '内存容量',
+    store: '存储容量',
+    gpu: 'GPU 内存',
+    total: '总额',
+    used: '已用',
+    free: '可用',
+    frontT: '前部温度',
+    fan: '风扇：闭合',
+    eFan: '紧急风扇',
+    rearT: '后部温度',
+    load: '负载 0.89',
+    online: '系统在线',
+    platform: '平台资源概览',
+    memAll: '总内存',
+    cpuAll: 'CPU 核心总数',
+    storeAll: '总存储量',
+    racks: '机架数量',
+    alertShare: '主机和资源警报最高占比',
+    hostAlert: '主机资源告警占比',
+    host10: '所有主机近 10 分钟状态',
+    latest: '最新上报内存 % / CPU %',
+    logs: '最新的系统日志信息',
+    log1: 'UCS 节点心跳正常 · 示意',
+    log2: '冷却回路空闲 · 示意',
+    log3: '门禁读卡器待机 · 示意',
+    demo: '示意'
+  };
+}
+function sxFont(x, size, weight) {
+  x.font = (weight || 600) + ' ' + size + 'px ' + SCREEN_FONT;
+}
+function sxRound(x, px, py, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  x.beginPath();
+  x.moveTo(px + rr, py);
+  x.arcTo(px + w, py, px + w, py + h, rr);
+  x.arcTo(px + w, py + h, px, py + h, rr);
+  x.arcTo(px, py + h, px, py, rr);
+  x.arcTo(px, py, px + w, py, rr);
+  x.closePath();
+}
+function sxPanel(x, px, py, w, h) {
+  sxRound(x, px, py, w, h, 10);
+  x.fillStyle = 'rgba(6, 22, 38, 0.92)';
+  x.fill();
+  x.strokeStyle = '#0d4a6b';
+  x.lineWidth = 2;
+  x.stroke();
+  x.strokeStyle = '#14d8c4';
+  x.lineWidth = 1.5;
+  const c = 12;
+  [[px, py, 1, 1], [px + w, py, -1, 1], [px, py + h, 1, -1], [px + w, py + h, -1, -1]].forEach(([ax, ay, sx, sy]) => {
+    x.beginPath(); x.moveTo(ax, ay + sy * c); x.lineTo(ax, ay); x.lineTo(ax + sx * c, ay); x.stroke();
+  });
+}
+function sxRing(x, cx, cy, r, pct, color, value, label) {
+  x.save();
+  x.lineCap = 'round';
+  x.beginPath(); x.arc(cx, cy, r, 0, Math.PI * 2);
+  x.strokeStyle = 'rgba(13, 74, 107, 0.85)'; x.lineWidth = Math.max(8, r * 0.16); x.stroke();
+  x.beginPath(); x.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * pct);
+  x.strokeStyle = color; x.shadowColor = color; x.shadowBlur = 16; x.lineWidth = Math.max(8, r * 0.16); x.stroke();
+  x.shadowBlur = 0;
+  for (let i = 0; i < 24; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 12;
+    const inner = r + Math.max(8, r * 0.16) * 0.7, outer = inner + 5;
+    x.beginPath();
+    x.moveTo(cx + Math.cos(a) * inner, cy + Math.sin(a) * inner);
+    x.lineTo(cx + Math.cos(a) * outer, cy + Math.sin(a) * outer);
+    x.strokeStyle = i % 2 ? 'rgba(20, 216, 196, 0.35)' : 'rgba(20, 240, 216, 0.8)';
+    x.lineWidth = 1.5; x.stroke();
+  }
+  x.fillStyle = '#e8fbff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  sxFont(x, Math.round(r * 0.42), 700); x.fillText(value, cx, cy - 4);
+  x.fillStyle = '#8fd4e6'; sxFont(x, Math.max(12, Math.round(r * 0.22)), 500); x.fillText(label, cx, cy + r * 0.38);
+  x.restore();
+}
+function sxHeader(x, W, copy, portrait) {
+  const g = x.createLinearGradient(0, 0, 0, portrait ? 92 : 70);
+  g.addColorStop(0, '#061322'); g.addColorStop(1, '#030a14');
+  x.fillStyle = g; x.fillRect(0, 0, W, portrait ? 92 : 70);
+  x.strokeStyle = '#0d4a6b'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(16, portrait ? 90 : 68); x.lineTo(W - 16, portrait ? 90 : 68); x.stroke();
+  x.fillStyle = '#14f0d8'; x.textAlign = 'left'; x.textBaseline = 'middle';
+  sxFont(x, portrait ? 28 : 22, 700); x.fillText('SUPCON', 22, portrait ? 36 : 28);
+  x.fillStyle = '#e8fbff'; x.textAlign = 'center';
+  sxFont(x, portrait ? 24 : 22, 700); x.fillText(copy.title, W / 2, portrait ? 32 : 28);
+  x.fillStyle = '#3dff9a'; x.beginPath(); x.arc(portrait ? W - 250 : W - 210, portrait ? 64 : 28, 6, 0, Math.PI * 2); x.fill();
+  x.fillStyle = '#b7f7d8'; x.textAlign = 'left';
+  sxFont(x, portrait ? 15 : 14, 500);
+  x.fillText(portrait ? copy.days : copy.run, portrait ? W - 236 : W - 196, portrait ? 64 : 28);
+}
+function sxTabs(x, W, copy, active, y, h) {
+  const gap = 8, left = 16, tw = (W - 32 - gap * 4) / 5;
+  copy.tabs.forEach((tab, i) => {
+    const px = left + i * (tw + gap);
+    sxRound(x, px, y, tw, h, 6);
+    x.fillStyle = i === active ? 'rgba(20, 216, 196, 0.18)' : 'rgba(8, 24, 40, 0.9)';
+    x.fill();
+    x.strokeStyle = i === active ? '#14f0d8' : '#0d4a6b';
+    x.lineWidth = i === active ? 2 : 1;
+    x.stroke();
+    x.fillStyle = i === active ? '#14f0d8' : '#8fb4cc';
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    sxFont(x, h > 32 ? 16 : 13, i === active ? 700 : 500);
+    x.fillText(tab, px + tw / 2, y + h / 2);
+  });
+}
+function sxSection(x, text, px, py) {
+  x.fillStyle = '#14d8c4'; x.textAlign = 'left'; x.textBaseline = 'middle';
+  sxFont(x, 18, 700); x.fillText(text, px, py);
+  x.strokeStyle = 'rgba(20, 216, 196, 0.35)'; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(px + x.measureText(text).width + 10, py); x.lineTo(px + 220, py); x.stroke();
+}
+function drawCabinetGlyph(x, px, py, w, h) {
+  x.save();
+  x.strokeStyle = '#14d8c4'; x.lineWidth = 2; x.shadowColor = '#14f0d8'; x.shadowBlur = 8;
+  x.strokeRect(px + w * 0.18, py + 8, w * 0.64, h - 16);
+  x.shadowBlur = 0;
+  for (let i = 0; i < 8; i++) {
+    const yy = py + 22 + i * ((h - 48) / 8);
+    x.fillStyle = i % 2 ? 'rgba(20, 240, 216, 0.28)' : 'rgba(30, 136, 229, 0.35)';
+    x.fillRect(px + w * 0.26, yy, w * 0.48, 8);
+  }
+  x.strokeStyle = '#00e5ff'; x.lineWidth = 2;
+  x.beginPath(); x.moveTo(px + w * 0.5, py + h - 18); x.lineTo(px + w * 0.5, py + h - 4); x.lineTo(px + w * 0.42, py + h - 12); x.moveTo(px + w * 0.5, py + h - 4); x.lineTo(px + w * 0.58, py + h - 12); x.stroke();
+  x.beginPath(); x.moveTo(px + w * 0.5, py + 18); x.lineTo(px + w * 0.5, py + 4); x.lineTo(px + w * 0.42, py + 12); x.moveTo(px + w * 0.5, py + 4); x.lineTo(px + w * 0.58, py + 12); x.stroke();
+  x.restore();
+}
+function drawLeftPortrait(x, W, H, copy) {
+  sxSection(x, copy.overview, 24, 168);
+  sxPanel(x, 16, 184, W - 32, 250);
+  const gauges = [
+    [copy.devices, '17', 0.72, '#14f0d8', copy.okBad + '  17/0'],
+    [copy.space, '80.2%', 0.802, '#00e5ff', copy.capacity + '  13/42'],
+    [copy.energy, '1.16', 0.46, '#1e88e5', '109.41 kw·h']
+  ];
+  gauges.forEach((g, i) => {
+    const cx = 130 + i * 230;
+    sxRing(x, cx, 292, 62, g[2], g[3], g[1], g[0]);
+    x.fillStyle = '#9ec9d8'; x.textAlign = 'center'; sxFont(x, 14, 500); x.fillText(g[4], cx, 392);
+  });
+  sxSection(x, copy.cluster, 24, 458);
+  sxPanel(x, 16, 474, W - 32, 280);
+  const rings = [
+    [copy.cpu, '6%', 0.06, '128', '8', '120'],
+    [copy.mem, '22%', 0.22, '512 G', '113 G', '399 G'],
+    [copy.store, '25%', 0.25, '48 T', '12 T', '36 T'],
+    [copy.gpu, '7%', 0.07, '80 G', '6 G', '74 G']
+  ];
+  rings.forEach((r, i) => {
+    const cx = 100 + i * 174;
+    sxRing(x, cx, 560, 42, r[2], '#14d8c4', r[1], r[0]);
+    x.fillStyle = '#8fb4cc'; x.textAlign = 'center'; sxFont(x, 13, 500);
+    x.fillText(copy.total + ' ' + r[3], cx, 628);
+    x.fillText(copy.used + ' ' + r[4], cx, 648);
+    x.fillText(copy.free + ' ' + r[5], cx, 668);
+  });
+  sxSection(x, copy.cabinet, 24, 778);
+  sxPanel(x, 16, 794, 330, 430);
+  drawCabinetGlyph(x, 36, 820, 290, 380);
+  sxPanel(x, 362, 794, 342, 430);
+  x.fillStyle = '#14f0d8'; x.textAlign = 'left'; sxFont(x, 18, 700); x.fillText(copy.system, 382, 824);
+  const cards = [copy.frontT, copy.fan, copy.eFan, copy.rearT, copy.load, copy.online];
+  cards.forEach((label, i) => {
+    const cx = 382 + (i % 2) * 156, cy = 848 + Math.floor(i / 2) * 116;
+    sxRound(x, cx, cy, 144, 100, 8);
+    x.fillStyle = 'rgba(8, 32, 52, 0.95)'; x.fill();
+    x.strokeStyle = '#14d8c4'; x.stroke();
+    x.fillStyle = '#00e5ff'; x.beginPath(); x.arc(cx + 72, cy + 34, 12, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#e8fbff'; x.textAlign = 'center'; sxFont(x, 14, 600); x.fillText(label, cx + 72, cy + 72);
+  });
+}
+function drawLeftLandscape(x, W, H, copy) {
+  sxSection(x, copy.overview, 20, 128);
+  const gauges = [
+    [copy.devices, '17', 0.72, '#14f0d8', '17/0'],
+    [copy.space, '80.2%', 0.802, '#00e5ff', '13/42'],
+    [copy.energy, '1.16', 0.46, '#1e88e5', '109.41 kw·h']
+  ];
+  gauges.forEach((g, i) => {
+    const cx = 170 + i * 340;
+    sxPanel(x, cx - 150, 142, 300, 158);
+    sxRing(x, cx, 210, 42, g[2], g[3], g[1], g[0]);
+    x.fillStyle = '#9ec9d8'; x.textAlign = 'center'; sxFont(x, 13, 500); x.fillText(g[4], cx, 278);
+  });
+  sxSection(x, copy.cluster, 20, 322);
+  const rings = [[copy.cpu, '6%', 0.06], [copy.mem, '22%', 0.22], [copy.store, '25%', 0.25], [copy.gpu, '7%', 0.07]];
+  rings.forEach((r, i) => {
+    const cx = 78 + i * 118;
+    sxRing(x, cx, 412, 34, r[2], '#14d8c4', r[1], r[0]);
+  });
+  sxPanel(x, 500, 340, 200, 200);
+  drawCabinetGlyph(x, 516, 354, 168, 170);
+  const cards = [copy.frontT, copy.fan, copy.rearT, copy.online];
+  cards.forEach((label, i) => {
+    const px = 716 + (i % 2) * 148, py = 340 + Math.floor(i / 2) * 102;
+    sxRound(x, px, py, 136, 96, 8);
+    x.fillStyle = 'rgba(8, 32, 52, 0.95)'; x.fill();
+    x.strokeStyle = '#14d8c4'; x.stroke();
+    x.fillStyle = '#e8fbff'; x.textAlign = 'center'; sxFont(x, 14, 600); x.fillText(label, px + 68, py + 52);
+  });
+}
+function drawRightPortrait(x, W, H, copy) {
+  sxSection(x, copy.platform, 24, 168);
+  sxPanel(x, 16, 184, W - 32, 250);
+  const digits = ['0', '1', '3', '1', '0'];
+  digits.forEach((d, i) => {
+    const px = 78 + i * 116;
+    sxRound(x, px, 208, 92, 108, 8);
+    x.fillStyle = '#04101c'; x.fill();
+    x.strokeStyle = '#14f0d8'; x.lineWidth = 2; x.stroke();
+    x.fillStyle = '#14f0d8'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    sxFont(x, 52, 700); x.fillText(d, px + 46, 264);
+  });
+  const kpis = [
+    [copy.memAll, '2896.7 G'],
+    [copy.cpuAll, '1,495'],
+    [copy.storeAll, '1588.9 T'],
+    [copy.racks, '16,961']
+  ];
+  kpis.forEach((k, i) => {
+    const px = 28 + i * 172;
+    sxRound(x, px, 332, 160, 82, 8);
+    x.fillStyle = 'rgba(8, 28, 46, 0.95)'; x.fill();
+    x.strokeStyle = '#0d4a6b'; x.stroke();
+    x.fillStyle = '#8fd4e6'; x.textAlign = 'center'; sxFont(x, 13, 500); x.fillText(k[0], px + 80, 356);
+    x.fillStyle = '#e8fbff'; sxFont(x, 20, 700); x.fillText(k[1], px + 80, 386);
+  });
+  sxSection(x, copy.cluster, 24, 458);
+  sxPanel(x, 16, 474, W - 32, 300);
+  x.fillStyle = '#9ec9d8'; x.textAlign = 'left'; sxFont(x, 15, 600); x.fillText(copy.alertShare, 32, 500);
+  const slices = [
+    [0.28, '#14f0d8'], [0.22, '#1e88e5'], [0.18, '#ffb020'], [0.16, '#b388ff'], [0.16, '#ff4d6a']
+  ];
+  let a0 = -Math.PI / 2;
+  slices.forEach(s => {
+    const a1 = a0 + Math.PI * 2 * s[0];
+    x.beginPath(); x.moveTo(150, 620); x.arc(150, 620, 78, a0, a1); x.closePath();
+    x.fillStyle = s[1]; x.fill();
+    a0 = a1;
+  });
+  x.beginPath(); x.arc(150, 620, 42, 0, Math.PI * 2); x.fillStyle = '#061322'; x.fill();
+  const ips = ['192.168.1.2', '192.168.1.8', '192.168.1.14', '192.168.1.21', '192.168.1.27'];
+  ips.forEach((ip, i) => {
+    const col = i < 3 ? 0 : 1, row = i < 3 ? i : i - 3;
+    const px = 270 + col * 210, py = 540 + row * 52;
+    x.fillStyle = slices[i][1]; x.fillRect(px, py, 14, 14);
+    x.fillStyle = '#d5eef6'; x.textAlign = 'left'; sxFont(x, 15, 500); x.fillText(ip, px + 24, py + 12);
+  });
+  const charts = [
+    [16, 792, copy.hostAlert],
+    [252, 792, copy.host10],
+    [488, 792, copy.latest]
+  ];
+  charts.forEach((c, idx) => {
+    sxPanel(x, c[0], c[1], 216, 250);
+    x.fillStyle = '#9ec9d8'; x.textAlign = 'left'; sxFont(x, 13, 600); x.fillText(c[2], c[0] + 12, c[1] + 24);
+    if (idx === 0) {
+      const cx = c[0] + 108, cy = c[1] + 140, rr = 62;
+      x.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = -Math.PI / 2 + i * Math.PI / 3;
+        const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+        if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+      }
+      x.closePath(); x.strokeStyle = '#0d4a6b'; x.stroke();
+      x.beginPath();
+      [0.7, 0.45, 0.8, 0.35, 0.6, 0.5].forEach((v, i) => {
+        const a = -Math.PI / 2 + i * Math.PI / 3;
+        const px = cx + Math.cos(a) * rr * v, py = cy + Math.sin(a) * rr * v;
+        if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+      });
+      x.closePath(); x.fillStyle = 'rgba(20, 240, 216, 0.28)'; x.fill();
+      x.strokeStyle = '#14f0d8'; x.stroke();
+    } else {
+      const bars = idx === 1 ? [42, 68, 36, 80, 54, 72] : [58, 34, 76, 48, 62, 40];
+      bars.forEach((h, i) => {
+        const bx = c[0] + 22 + i * 30;
+        x.fillStyle = idx === 1 ? (i % 3 === 0 ? '#14f0d8' : i % 3 === 1 ? '#ffb020' : '#1e88e5') : (i % 2 ? '#1e88e5' : '#14d8c4');
+        x.fillRect(bx, c[1] + 210 - h * 1.5, 16, h * 1.5);
+      });
+    }
+  });
+  sxSection(x, copy.logs, 24, 1068);
+  sxPanel(x, 16, 1084, W - 32, 150);
+  [copy.log1, copy.log2, copy.log3].forEach((line, i) => {
+    x.fillStyle = i === 1 ? '#ffb020' : '#8fd4e6';
+    x.textAlign = 'left'; sxFont(x, 15, 500);
+    x.fillText(line, 36, 1124 + i * 34);
+  });
+}
+function drawRightLandscape(x, W, H, copy) {
+  sxSection(x, copy.platform, 20, 128);
+  ['0', '1', '3', '1', '0'].forEach((d, i) => {
+    const px = 20 + i * 78;
+    sxRound(x, px, 142, 68, 72, 6);
+    x.fillStyle = '#04101c'; x.fill();
+    x.strokeStyle = '#14f0d8'; x.stroke();
+    x.fillStyle = '#14f0d8'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    sxFont(x, 32, 700); x.fillText(d, px + 34, 178);
+  });
+  [[copy.memAll, '2896.7 G'], [copy.cpuAll, '1,495'], [copy.storeAll, '1588.9 T'], [copy.racks, '16,961']].forEach((k, i) => {
+    const px = 430 + (i % 2) * 290, py = 142 + Math.floor(i / 2) * 40;
+    x.fillStyle = '#8fd4e6'; x.textAlign = 'left'; sxFont(x, 13, 500); x.fillText(k[0], px, py + 8);
+    x.fillStyle = '#e8fbff'; sxFont(x, 18, 700); x.fillText(k[1], px + 130, py + 8);
+  });
+  sxPanel(x, 16, 236, 300, 304);
+  x.fillStyle = '#9ec9d8'; x.textAlign = 'left'; sxFont(x, 14, 600); x.fillText(copy.alertShare, 28, 260);
+  let a0 = -Math.PI / 2;
+  [[0.28, '#14f0d8'], [0.22, '#1e88e5'], [0.18, '#ffb020'], [0.16, '#b388ff'], [0.16, '#ff4d6a']].forEach(s => {
+    const a1 = a0 + Math.PI * 2 * s[0];
+    x.beginPath(); x.moveTo(166, 392); x.arc(166, 392, 74, a0, a1); x.closePath();
+    x.fillStyle = s[1]; x.fill();
+    a0 = a1;
+  });
+  x.beginPath(); x.arc(166, 392, 38, 0, Math.PI * 2); x.fillStyle = '#061322'; x.fill();
+  sxPanel(x, 332, 236, 330, 304);
+  x.fillStyle = '#9ec9d8'; sxFont(x, 14, 600); x.fillText(copy.host10, 348, 260);
+  [48, 72, 40, 86, 58, 70, 44].forEach((h, i) => {
+    x.fillStyle = i % 3 === 0 ? '#14f0d8' : i % 3 === 1 ? '#ffb020' : '#1e88e5';
+    x.fillRect(360 + i * 40, 508 - h * 2.1, 22, h * 2.1);
+  });
+  sxPanel(x, 678, 236, 330, 304);
+  x.fillStyle = '#9ec9d8'; sxFont(x, 14, 600); x.fillText(copy.hostAlert, 694, 260);
+  const cx = 843, cy = 400, rr = 78;
+  x.beginPath();
+  for (let i = 0; i < 6; i++) {
+    const a = -Math.PI / 2 + i * Math.PI / 3;
+    const px = cx + Math.cos(a) * rr, py = cy + Math.sin(a) * rr;
+    if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+  }
+  x.closePath(); x.strokeStyle = '#0d4a6b'; x.stroke();
+  x.beginPath();
+  [0.72, 0.46, 0.84, 0.4, 0.66, 0.52].forEach((v, i) => {
+    const a = -Math.PI / 2 + i * Math.PI / 3;
+    const px = cx + Math.cos(a) * rr * v, py = cy + Math.sin(a) * rr * v;
+    if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+  });
+  x.closePath(); x.fillStyle = 'rgba(20, 240, 216, 0.28)'; x.fill();
+  x.strokeStyle = '#14f0d8'; x.stroke();
+}
+function screenTex(spec, side) {
   const portrait = spec.portrait;
-  const W = portrait ? 360 : 640, H = portrait ? 640 : 360;
+  const W = portrait ? 720 : 1024, H = portrait ? 1280 : 576;
   const [c, x] = mkCanvas(W, H);
-  x.fillStyle = '#0c1218'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#163044'; x.fillRect(28, 24, portrait ? 180 : 250, 16);
-  x.fillStyle = '#12283a';
-  const rows = portrait ? 6 : 4;
-  for (let i = 0; i < rows; i++) x.fillRect(28, 60 + i * (portrait ? 70 : 52), portrait ? 160 : 220, portrait ? 40 : 32);
-  x.fillStyle = '#1a4564';
-  if (portrait) x.fillRect(210, 60, 122, 220);
-  else x.fillRect(400, 68, 200, 140);
-  x.fillStyle = '#8fb4cc';
-  x.font = portrait ? '26px sans-serif' : '28px sans-serif';
-  x.fillText(spec.inch + (portrait ? '寸竖装 · 示意' : '寸 · 示意'), 28, H - 36);
+  x.imageSmoothingEnabled = true;
+  x.imageSmoothingQuality = 'high';
+  const bg = x.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#061322'); bg.addColorStop(1, '#030a14');
+  x.fillStyle = bg; x.fillRect(0, 0, W, H);
+  x.strokeStyle = '#0d4a6b'; x.lineWidth = 8; x.strokeRect(6, 6, W - 12, H - 12);
+  x.strokeStyle = '#14d8c4'; x.lineWidth = 2; x.strokeRect(12, 12, W - 24, H - 24);
+  const copy = screenCopy();
+  const right = side === 'R';
+  sxHeader(x, W, copy, portrait);
+  sxTabs(x, W, copy, right ? 3 : 0, portrait ? 104 : 78, portrait ? 40 : 26);
+  if (right) (portrait ? drawRightPortrait : drawRightLandscape)(x, W, H, copy);
+  else (portrait ? drawLeftPortrait : drawLeftLandscape)(x, W, H, copy);
+  x.fillStyle = 'rgba(143, 212, 230, 0.85)';
+  x.textAlign = 'right'; x.textBaseline = 'alphabetic';
+  sxFont(x, portrait ? 16 : 14, 500);
+  x.fillText(copy.demo, W - 24, H - 22);
   const tex = mkTex(c);
   tex.userData.shared = false;
+  tex.anisotropy = 16;
   return tex;
 }
-const screenFace = new THREE.MeshStandardMaterial({ map: screenTex(screenSpec('15')), metalness: 0.08, roughness: 0.32, emissive: 0x081018, emissiveIntensity: 0.45 });
+function makeScreenMat(tex) {
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.82,
+    metalness: 0.04, roughness: 0.24
+  });
+  mat.userData.shared = true;
+  return mat;
+}
+const screenFaceL = makeScreenMat(screenTex(screenSpec('15'), 'L'));
+const screenFaceR = makeScreenMat(screenTex(screenSpec('15'), 'R'));
 const screenBezelMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.7, roughness: 0.35 });
 const screenPlateMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.55, roughness: 0.4 });
 const solidDoorMat = new THREE.MeshStandardMaterial({ color: 0x121317, metalness: 0.7, roughness: 0.35 });
-screenFace.userData.shared = screenBezelMat.userData.shared = screenPlateMat.userData.shared = solidDoorMat.userData.shared = true;
+screenBezelMat.userData.shared = screenPlateMat.userData.shared = solidDoorMat.userData.shared = true;
 function doorIsSolid() { return state.screenSize === '55'; }
+function screenSideFor(cabinetX) {
+  return state.mode === 'dual' && cabinetX > 0 ? 'R' : 'L';
+}
 function syncScreenFace() {
-  const next = screenTex(screenSpec(state.screenSize));
-  if (screenFace.map) screenFace.map.dispose();
-  screenFace.map = next;
-  screenFace.needsUpdate = true;
+  const spec = screenSpec(state.screenSize);
+  [['L', screenFaceL], ['R', screenFaceR]].forEach(([side, mat]) => {
+    const next = screenTex(spec, side);
+    if (mat.map) mat.map.dispose();
+    mat.map = next;
+    mat.emissiveMap = next;
+    mat.needsUpdate = true;
+  });
 }
 function doorLayout(sign, leafW) {
   const spec = screenSpec(state.screenSize);
@@ -654,8 +1078,10 @@ function buildCabinet(spec) {
     plate.userData.screenPlate = true;
     const bezel = box(door, lay.bezelW, lay.bezelH, 0.006, screenBezelMat, lay.screenX, lay.sy, solid ? 0.027 : 0.021, door);
     bezel.userData.screen = true;
-    const face = box(door, lay.spec.w, lay.spec.h, 0.004, screenFace, lay.screenX, lay.sy, solid ? 0.032 : 0.026, door);
+    const faceMat = screenSideFor(spec.x) === 'R' ? screenFaceR : screenFaceL;
+    const face = box(door, lay.spec.w, lay.spec.h, 0.004, faceMat, lay.screenX, lay.sy, solid ? 0.032 : 0.026, door);
     face.userData.screen = true;
+    face.userData.screenSide = screenSideFor(spec.x);
     const reader = box(door, lay.readerW, lay.readerH, 0.018, accessSide, lay.readerX, lay.sy, solid ? 0.034 : 0.028, door);
     reader.material = [accessSide, accessSide, accessSide, accessSide, accessFace, accessSide];
     reader.userData.access = true;
@@ -667,7 +1093,7 @@ function buildCabinet(spec) {
   const doorL = hingeLeft ? door : null;
   const doorR = hingeLeft ? null : door;
   rememberMat(frameMat, 1, false); rememberMat(panelMat, 1, false); rememberMat(railMat, 1, false); rememberMat(sideMat, 1, false);
-  rememberMat(screenBezelMat, 1, false); rememberMat(screenFace, 1, false); rememberMat(screenPlateMat, 1, false); rememberMat(solidDoorMat, 1, false);
+  rememberMat(screenBezelMat, 1, false); rememberMat(screenFaceL, 1, false); rememberMat(screenFaceR, 1, false); rememberMat(screenPlateMat, 1, false); rememberMat(solidDoorMat, 1, false);
   rememberMat(accessFace, 1, false); rememberMat(accessSide, 1, false);
   shell.userData.door = door;
 
@@ -974,6 +1400,9 @@ function audit() {
       const infill = d.children.find(o => o.userData.doorInfill);
       if (!access) problems.push('access');
       if (screens.length < 2) problems.push('screen');
+      const face = screens.find(o => o.userData.screenSide);
+      const wantSide = state.mode === 'dual' && c.baseX > 0 ? 'R' : 'L';
+      if (!face || face.userData.screenSide !== wantSide) problems.push('screen side');
       if (!plate) problems.push('screen plate');
       if (!infill) problems.push('door infill');
       if (scr.portrait) {
@@ -1222,6 +1651,13 @@ window.__setExplode = p => { tween = null; progress = clamp(p); applyExplode(pro
 window.__setScreen = s => setScreen(s);
 window.__setDoor = d => setDoor(d === 'mesh' ? 'mesh' : 'glass');
 window.__setTheme = t => setTheme(t === 'light' ? 'light' : 'dark');
+window.__screenPng = side => (side === 'R' ? screenFaceR : screenFaceL).map.image.toDataURL('image/png');
+window.__focusDoors = (px, py, pz, tx, ty, tz) => {
+  const dual = state.mode === 'dual';
+  camera.position.set(px ?? (dual ? 0.42 : 0.08), py ?? 1.2, pz ?? (dual ? 2.35 : 1.72));
+  controls.target.set(tx ?? (dual ? 0.28 : 0.02), ty ?? 1.14, tz ?? 0.16);
+  controls.update();
+};
 window.__state = () => ({
   mode: state.mode,
   theme: state.theme,
@@ -1240,6 +1676,7 @@ window.__state = () => ({
     tpt: c.devices.filter(d => d.kind === 'tpt').length,
     gpus: c.devices.filter(d => d.kind === 'tpt').map(d => d.gpus),
     gpuMeshes: c.devices.filter(d => d.kind === 'tpt').map(d => d.mesh.children.filter(o => o.userData.gpu && o.geometry.parameters.height > 0.05).length),
+    screenSide: (() => { const leaf = c.doorL || c.doorR; const face = leaf && leaf.children.find(o => o.userData.screenSide); return face ? face.userData.screenSide : null; })(),
     devices: c.devices.map(d => ({ kind: d.kind, u0: d.u0, u1: d.u1, gpus: d.gpus }))
   })),
   audit: window.__auditProblems || []
