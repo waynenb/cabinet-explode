@@ -163,6 +163,16 @@
     <button type="button" id="w800" class="on">800 mm</button>
     <button type="button" id="w600">600 mm</button>
   </div>
+  <h2 id="lightTitle">灯光</h2>
+  <div class="modes">
+    <button type="button" id="lSoft">柔和</button>
+    <button type="button" id="lStd" class="on">标准</button>
+    <button type="button" id="lBright">明亮</button>
+  </div>
+  <label class="field">
+    <span class="lab"><span id="frontLightLab">正面补光</span><b id="frontLightVal">100%</b></span>
+    <input id="frontLight" type="range" min="50" max="200" step="1" value="100">
+  </label>
   <h2 id="screenTitle">柜门屏幕</h2>
   <div class="modes screens">
     <button type="button" id="s10">10寸</button>
@@ -300,7 +310,7 @@ function fitCab(sw, ucs, tpt, ac) {
   return { sw, ucs, tpt, reduced: tpt !== t0 || sw !== s0, fromT: t0, fromS: s0 };
 }
 
-const state = { mode: 'single', theme: 'dark', door: 'glass', screenSize: '15', width: 800, ac: false, acL: false, acR: false, ...PRESET };
+const state = { mode: 'single', theme: 'dark', door: 'glass', screenSize: '15', width: 800, lightPreset: 'standard', frontLight: 100, ac: false, acL: false, acR: false, ...PRESET };
 applyCabWidth();
 function clampState() {
   const notes = [];
@@ -374,13 +384,52 @@ controls.dampingFactor = 0.08;
 controls.minDistance = 1.4;
 controls.maxDistance = 16;
 controls.maxPolarAngle = Math.PI * 0.495;
-scene.add(new THREE.HemisphereLight(0xb0c8ff, 0x07090d, 0.28));
-const key = new THREE.DirectionalLight(0xffffff, 2.2);
+const hemi = new THREE.HemisphereLight(0xc5d7ff, 0x10141c, 0.46);
+scene.add(hemi);
+const key = new THREE.DirectionalLight(0xffffff, 2.05);
 key.position.set(-3, 6, 4); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
 scene.add(key);
-const rim = new THREE.DirectionalLight(0x5a9dff, 0.8);
+const rim = new THREE.DirectionalLight(0x5a9dff, 0.72);
 rim.position.set(4, 1.5, -3);
 scene.add(rim);
+const frontFill = new THREE.DirectionalLight(0xf3f7ff, 1.35);
+frontFill.position.set(0.15, 1.55, 5.8);
+scene.add(frontFill);
+const frontSoft = new THREE.DirectionalLight(0xd5e4ff, 0.48);
+frontSoft.position.set(-1.8, 1.15, 3.4);
+scene.add(frontSoft);
+const LIGHT_PRESET = { soft: 70, standard: 100, bright: 160 };
+function applyLighting() {
+  const pct = Math.max(50, Math.min(200, Number(state.frontLight) || 100));
+  state.frontLight = pct;
+  const k = pct / 100;
+  const light = state.theme === 'light';
+  hemi.intensity = (light ? 0.40 : 0.50) * (0.88 + 0.12 * k);
+  key.intensity = light ? 1.55 : 2.05;
+  rim.intensity = light ? 0.42 : 0.72;
+  frontFill.intensity = (light ? 0.72 : 1.28) * k;
+  frontSoft.intensity = (light ? 0.24 : 0.46) * (0.75 + 0.25 * k);
+  const exposure = (light ? 0.92 : 1.08) + (k - 1) * (light ? 0.08 : 0.14);
+  renderer.toneMappingExposure = Math.max(0.80, Math.min(light ? 1.10 : 1.32, exposure));
+}
+function syncLightUi() {
+  $('lSoft').classList.toggle('on', state.lightPreset === 'soft');
+  $('lStd').classList.toggle('on', state.lightPreset === 'standard');
+  $('lBright').classList.toggle('on', state.lightPreset === 'bright');
+  const pct = Math.max(50, Math.min(200, Number(state.frontLight) || 100));
+  const input = $('frontLight');
+  input.value = String(pct);
+  input.style.setProperty('--p', ((pct - 50) / 150 * 100) + '%');
+  $('frontLightVal').textContent = pct + '%';
+}
+function setFrontLight(pct, preset) {
+  state.frontLight = Math.max(50, Math.min(200, Math.round(Number(pct) || 100)));
+  const match = Object.keys(LIGHT_PRESET).find(name => LIGHT_PRESET[name] === state.frontLight);
+  state.lightPreset = preset || match || '';
+  applyLighting();
+  syncLightUi();
+}
+applyLighting();
 const floorMat = new THREE.MeshStandardMaterial({ color: 0x0e131b, roughness: 0.55, metalness: 0.35 });
 const floor = new THREE.Mesh(new THREE.CircleGeometry(6.2, 72), floorMat);
 floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
@@ -889,10 +938,7 @@ function screenTex(spec, side) {
   return tex;
 }
 function makeScreenMat(tex) {
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex, emissiveMap: tex, emissive: 0xffffff, emissiveIntensity: 0.82,
-    metalness: 0.04, roughness: 0.24
-  });
+  const mat = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
   mat.userData.shared = true;
   return mat;
 }
@@ -912,7 +958,6 @@ function syncScreenFace() {
     const next = screenTex(spec, side);
     if (mat.map) mat.map.dispose();
     mat.map = next;
-    mat.emissiveMap = next;
     mat.needsUpdate = true;
   });
 }
@@ -1507,13 +1552,14 @@ renderer.domElement.addEventListener('pointerup', e => {
 $('infoClose').onclick = () => showInfo(null);
 $('mSingle').onclick = () => { if (state.mode === 'single') return; state.mode = 'single'; mountFields(); rebuild(false); };
 $('mDual').onclick = () => { if (state.mode === 'dual') return; state.mode = 'dual'; mountFields(); rebuild(false); };
-$('bPreset').onclick = () => { Object.assign(state, PRESET); state.screenSize = '15'; state.width = 800; syncScreenButtons(); syncWidthButtons(); mountFields(); rebuild(false); };
+$('bPreset').onclick = () => { Object.assign(state, PRESET); state.screenSize = '15'; state.width = 800; state.lightPreset = 'standard'; state.frontLight = 100; syncScreenButtons(); syncWidthButtons(); applyLighting(); syncLightUi(); mountFields(); rebuild(false); };
 function setTheme(theme) {
   state.theme = theme;
   document.body.classList.toggle('theme-light', theme === 'light');
   if (typeof floorMat !== 'undefined') floorMat.color.set(theme === 'light' ? 0xd7dee6 : 0x0e131b);
   $('themeDark').classList.toggle('on', theme !== 'light');
   $('themeLight').classList.toggle('on', theme === 'light');
+  applyLighting();
 }
 function setDoor(door) {
   state.door = door;
@@ -1580,8 +1626,17 @@ function applyLang() {
   $('s12').textContent = '12 in';
   $('s15').textContent = '15 in';
   $('s55').textContent = '55 in portrait';
+  $('lightTitle').textContent = 'Lighting';
+  $('lSoft').textContent = 'Soft';
+  $('lStd').textContent = 'Standard';
+  $('lBright').textContent = 'Bright';
+  $('frontLightLab').textContent = 'Front fill';
   syncWidthUi();
 }
+$('lSoft').onclick = () => setFrontLight(LIGHT_PRESET.soft, 'soft');
+$('lStd').onclick = () => setFrontLight(LIGHT_PRESET.standard, 'standard');
+$('lBright').onclick = () => setFrontLight(LIGHT_PRESET.bright, 'bright');
+$('frontLight').addEventListener('input', () => setFrontLight($('frontLight').value));
 $('w800').onclick = () => setWidth(800);
 $('w600').onclick = () => setWidth(600);
 $('s10').onclick = () => setScreen('10');
@@ -1698,12 +1753,16 @@ if (boot.get('door') === 'mesh') state.door = 'mesh';
 if (boot.get('theme') === 'light') state.theme = 'light';
 if (SCREENS[boot.get('screen')]) state.screenSize = boot.get('screen');
 if (boot.get('width') === '600') state.width = 600;
+if (LIGHT_PRESET[boot.get('light')]) { state.lightPreset = boot.get('light'); state.frontLight = LIGHT_PRESET[state.lightPreset]; }
+if (boot.has('front')) { state.frontLight = Number(boot.get('front')); state.lightPreset = ''; }
 ['sw', 'ucs', 'tpt', 'gpu', 'gpuDual', 'swL', 'swR', 'ucsL', 'ucsR', 'tptL', 'tptR'].forEach(k => { if (boot.has(k)) state[k] = Number(boot.get(k)); });
 applyLang();
 if (state.theme === 'light') setTheme('light');
 if (state.door === 'mesh') { $('doorGlass').classList.remove('on'); $('doorMesh').classList.add('on'); }
 syncScreenButtons();
 syncWidthButtons();
+applyLighting();
+syncLightUi();
 mountFields();
 rebuild(true);
 if (boot.has('explode')) { progress = clamp(Number(boot.get('explode'))); applyExplode(progress); syncSlider(); framedP = progress; }
@@ -1717,6 +1776,7 @@ window.__setScreen = s => setScreen(s);
 window.__setWidth = mm => setWidth(Number(mm) === 600 ? 600 : 800);
 window.__setDoor = d => setDoor(d === 'mesh' ? 'mesh' : 'glass');
 window.__setTheme = t => setTheme(t === 'light' ? 'light' : 'dark');
+window.__setLight = (pct, preset) => setFrontLight(pct, preset);
 window.__screenPng = side => (side === 'R' ? screenFaceR : screenFaceL).map.image.toDataURL('image/png');
 window.__focusDoors = (px, py, pz, tx, ty, tz) => {
   const dual = state.mode === 'dual';
@@ -1731,6 +1791,10 @@ window.__state = () => ({
   doorFace: doorIsSolid() ? 'solid' : state.door,
   screenSize: state.screenSize,
   width: state.width,
+  lightPreset: state.lightPreset,
+  frontLight: state.frontLight,
+  exposure: renderer.toneMappingExposure,
+  frontFill: frontFill.intensity,
   cw: CW,
   doorW: DOOR_W,
   devW: DEV_W,
